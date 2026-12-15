@@ -32,10 +32,9 @@ object WallpaperUtils {
     ): Bitmap? {
         try {
             val metrics = context.resources.displayMetrics
-            val rawW = metrics.widthPixels
-            val rawH = metrics.heightPixels
-            val screenW = minOf(rawW, rawH)
-            val screenH = maxOf(rawW, rawH)
+            val frame = wallpaperFrame(context)
+            val screenW = frame.canvasW
+            val screenH = frame.canvasH
 
             val source = ImageDecoder.createSource(context.contentResolver, imageUri)
             val original = ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
@@ -68,7 +67,7 @@ object WallpaperUtils {
             }
 
             return renderVerseOnBitmap(
-                workingBitmap, screenW, screenH, verse, ref,
+                context, workingBitmap, frame, verse, ref,
                 textSizeMultiplier, textWidthMultiplier, verticalOffset,
                 textColorInt, textAlpha, isBold, useShadow, fontFamilyStr,
                 bgDarkness, horizontalOffset
@@ -101,11 +100,9 @@ object WallpaperUtils {
         horizontalOffset: Float = 0.0f
     ): Bitmap? {
         try {
-            val metrics = context.resources.displayMetrics
-            val rawW = metrics.widthPixels
-            val rawH = metrics.heightPixels
-            val screenW = minOf(rawW, rawH)
-            val screenH = maxOf(rawW, rawH)
+            val frame = wallpaperFrame(context)
+            val screenW = frame.canvasW
+            val screenH = frame.canvasH
 
             val workingBitmap = Bitmap.createBitmap(screenW, screenH, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(workingBitmap)
@@ -121,7 +118,7 @@ object WallpaperUtils {
             canvas.drawRect(0f, 0f, screenW.toFloat(), screenH.toFloat(), gradientPaint)
 
             return renderVerseOnBitmap(
-                workingBitmap, screenW, screenH, verse, ref,
+                context, workingBitmap, frame, verse, ref,
                 textSizeMultiplier, textWidthMultiplier, verticalOffset,
                 textColorInt, textAlpha, isBold, useShadow, fontFamilyStr,
                 bgDarkness, horizontalOffset
@@ -141,9 +138,9 @@ object WallpaperUtils {
      * Returns the same bitmap (now with text drawn on it).
      */
     private fun renderVerseOnBitmap(
+        context: Context,
         workingBitmap: Bitmap,
-        screenW: Int,
-        screenH: Int,
+        frame: WallpaperFrame,
         verse: String,
         ref: String,
         textSizeMultiplier: Float,
@@ -165,15 +162,21 @@ object WallpaperUtils {
                 color = Color.BLACK
                 alpha = (bgDarkness * 255).toInt().coerceIn(0, 255)
             }
-            canvas.drawRect(0f, 0f, screenW.toFloat(), screenH.toFloat(), paintScrim)
+            canvas.drawRect(0f, 0f, frame.canvasW.toFloat(), frame.canvasH.toFloat(), paintScrim)
         }
+
+        // The verse is laid out inside the text frame, centered on the canvas.
+        // On phones both are the same size; see wallpaperFrame().
+        val screenW = frame.textW
+        val screenH = frame.textH
+        canvas.translate((frame.canvasW - screenW) / 2f, (frame.canvasH - screenH) / 2f)
 
         // Text Settings
         val finalTextColor = applyAlpha(textColorInt, textAlpha)
         val textPaint = TextPaint().apply {
             color = finalTextColor
             isAntiAlias = true
-            typeface = Typeface.create(fontFamilyStr, if (isBold) Typeface.BOLD else Typeface.NORMAL)
+            typeface = VerseFonts.typeface(context, fontFamilyStr, isBold)
             if (useShadow) {
                 setShadowLayer(12f, 0f, 0f, Color.BLACK)
             }
@@ -203,7 +206,7 @@ object WallpaperUtils {
             color = applyAlpha(textColorInt, textAlpha * 0.8f)
             textSize = textPaint.textSize * 0.75f
             isAntiAlias = true
-            typeface = Typeface.create(fontFamilyStr, Typeface.NORMAL)
+            typeface = VerseFonts.typeface(context, fontFamilyStr, false)
             textAlign = Paint.Align.CENTER
             if (useShadow) {
                 setShadowLayer(8f, 0f, 0f, Color.BLACK)
@@ -238,6 +241,30 @@ object WallpaperUtils {
         canvas.drawText(cleanRef, centerX, refBaselineY, refPaint)
 
         return workingBitmap
+    }
+
+    /** Size of the wallpaper bitmap and of the area the verse is laid out in. */
+    private data class WallpaperFrame(val canvasW: Int, val canvasH: Int, val textW: Int, val textH: Int)
+
+    /**
+     * Phones get a portrait bitmap, even when currently in landscape, so the
+     * system never stretches or crops it.
+     *
+     * Tablets (sw >= 600dp) show the lock screen in both orientations, and the
+     * system center-crops the wallpaper to whichever one is current. A portrait
+     * bitmap then loses most of its height in landscape and the verse ends up
+     * off-screen. So tablets get a square bitmap, and the verse stays inside
+     * the central square that's visible in both orientations.
+     */
+    private fun wallpaperFrame(context: Context): WallpaperFrame {
+        val metrics = context.resources.displayMetrics
+        val shortSide = minOf(metrics.widthPixels, metrics.heightPixels)
+        val longSide = maxOf(metrics.widthPixels, metrics.heightPixels)
+        return if (context.resources.configuration.smallestScreenWidthDp >= 600) {
+            WallpaperFrame(longSide, longSide, shortSide, shortSide)
+        } else {
+            WallpaperFrame(shortSide, longSide, shortSide, longSide)
+        }
     }
 
     /**

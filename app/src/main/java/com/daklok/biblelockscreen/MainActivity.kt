@@ -4328,14 +4328,8 @@ val TextStyleWithShadow = TextStyle(
     )
 )
 
-fun getComposeFontFamily(fontFamilyStr: String): FontFamily {
-    return when (fontFamilyStr) {
-        "serif" -> FontFamily.Serif
-        "monospace" -> FontFamily.Monospace
-        "cursive" -> FontFamily.Cursive
-        else -> FontFamily.SansSerif
-    }
-}
+fun getComposeFontFamily(fontFamilyStr: String): FontFamily =
+    VerseFonts.composeFontFamily(fontFamilyStr)
 
 
 
