@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.5](https://github.com/DaKlok/BibleLockScreen/releases/tag/2.5) — Release 2.5 (2026-12-20)
+
+Changelog:
+
+🔤 New: Built-in verse fonts
+Bundled custom font styles (Serif, Monospace, Cursive) directly inside the app.
+Ensures identical font rendering across all phone manufacturers and Android versions, so your lock screen wallpaper matches the preview exactly.
+
+📱 New: Tablet & Foldable support
+Updated the wallpaper generator to frame wallpapers into a square canvas on tablet devices and foldables (sw >= 600dp).
+Verse text stays centered and perfectly formatted in both portrait and landscape screen orientations.
+
+
 ## [2.4](https://github.com/DaKlok/BibleLockScreen/releases/tag/2.4) — Release 2.4 (2026-11-23)
 
 Changelog:
